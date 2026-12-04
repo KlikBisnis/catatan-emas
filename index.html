@@ -132,7 +132,7 @@ button.row{width:100%;text-align:left}
 <script>
 const K="emas_tx_v1",NK="emas_nama_v1",SZ=[0.5,1,2,3,5,10,25,50,100,250,500,1000],CB="Lainnya (isi sendiri)";
 const LB={jual:"Jual",beli:"Beli stok baru",biaya:"Biaya"},IC={jual:"💰",beli:"📥",biaya:"🧾"};
-let tx=[],tab="home",flt="all",per="month",sh=null,armed=false,NAME="Toko Emas Saya";
+let yr=new Date().getFullYear(),tx=[],tab="home",flt="all",per="month",sh=null,armed=false,NAME="Toko Emas Saya";
 try{tx=JSON.parse(localStorage.getItem(K)||"[]");NAME=localStorage.getItem(NK)||NAME}catch(e){tx=[]}
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(tx))}catch(e){}};
 const $=id=>document.getElementById(id);
@@ -147,7 +147,7 @@ function calc(){const st={},info={};
 [...tx].sort((a,b)=>a.ts-b.ts).forEach(x=>{if(x.type==="biaya")return;if(x.type==="stok"){const t=st[x.size]||(st[x.size]={q:0,c:0});if(x.dir==="+"){t.q+=x.qty;t.c+=x.amt}else{const a=t.q?t.c/t.q:0;t.c=Math.max(0,t.c-a*Math.min(x.qty,t.q));t.q=Math.max(0,t.q-x.qty)}return}const s=st[x.size]||(st[x.size]={q:0,c:0});
 if(x.type==="beli"){s.q+=x.qty;s.c+=x.amt}else{const avg=s.q?s.c/s.q:0,cg=avg*x.qty;info[x.id]={cogs:cg,profit:x.amt-cg};s.q=Math.max(0,s.q-x.qty);s.c=Math.max(0,s.c-cg)}});
 return{st,info}}
-function inPer(x){const n=new Date(),d=new Date(x.ts);return per==="all"||(per==="today"?dk(x.ts)===dk(n):d.getMonth()===n.getMonth()&&d.getFullYear()===n.getFullYear())}
+function inPer(x){const n=new Date(),d=new Date(x.ts);return per==="all"||(per==="year"?d.getFullYear()===yr:per==="today"?dk(x.ts)===dk(n):d.getMonth()===n.getMonth()&&d.getFullYear()===n.getFullYear())}
 function stats(list,info){const j=list.filter(x=>x.type==="jual"),om=sum(j,x=>x.amt),cg=sum(j,x=>(info[x.id]||{}).cogs||0),bi=sum(list.filter(x=>x.type==="biaya"),x=>x.amt);return{om,cg,kotor:om-cg,bi,bersih:om-cg-bi,j}}
 const tl=x=>x.type==="biaya"?"Biaya: "+x.cat:x.type==="stok"?(x.dir==="+"?"Tambah stok":"Kurangi stok"):LB[x.type];
 const prods=()=>{const m={};[...tx].sort((a,b)=>a.ts-b.ts).forEach(x=>{if(x.pid&&(x.type==="beli"||(x.type==="stok"&&x.dir==="+"))){const p=m[x.pid]||(m[x.pid]={pid:x.pid,size:x.size,in:0,out:0,ph:""});p.in+=x.qty;if(x.ph)p.ph=x.ph}});tx.forEach(x=>{if(x.pid&&m[x.pid]&&x.type==="jual")m[x.pid].out+=x.qty});return Object.values(m).map(p=>({...p,q:p.in-p.out}))};
@@ -179,15 +179,19 @@ ${ents.length?`<div class="list">${ents.map(z=>{const s=st[z],avg=s.c/s.q;return
 ${prodList()}<p class="info" style="margin-top:12px">Tambah stok untuk emas yang sudah kamu punya, tanpa pembelian. Untuk pembelian baru dengan harga beli, pakai Beli baru. Tap ukuran untuk detail.</p>`}
 function hist(){const a=[...tx].filter(x=>flt==="all"||x.type===flt).sort((x,y)=>y.ts-x.ts),c=(k,l)=>`<button class="chip ${flt===k?"on":""}" data-flt="${k}">${l}</button>`;
 return `<div class="top"><h1>Riwayat</h1></div><div class="chips">${c("all","Semua")}${c("jual","Jual")}${c("beli","Beli baru")}${c("stok","Ubah stok")}${c("biaya","Biaya")}</div>${list(a,true)}`}
+const MON=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+const mlist=i=>tx.filter(x=>{const d=new Date(x.ts);return d.getFullYear()===yr&&(i<0||d.getMonth()===i)});
+const yearSel=()=>`<div style="display:flex;gap:10px;align-items:center;margin:4px 0 12px"><button class="btn" style="margin:0;border:1.5px solid var(--line);width:auto;padding:10px 18px" data-yr="-1">‹</button><b style="flex:1;text-align:center">Tahun ${yr}</b><button class="btn" style="margin:0;border:1.5px solid var(--line);width:auto;padding:10px 18px" data-yr="1">›</button></div>`;
+const yearMonths=info=>{const R=MON.map((n,i)=>({n,h:mlist(i).length>0,s:stats(mlist(i),info)})),mx=Math.max(1,...R.map(r=>Math.abs(r.s.bersih)));return `<div class="box"><h3>Rincian per bulan ${yr}</h3>${R.map(r=>`<div class="bk"><div><span>${r.n}${r.h?" · omzet "+rp(r.s.om):" · belum ada data"}</span><b>${rp(r.s.bersih)}</b></div><div class="bar"><i style="width:${Math.max(0,r.s.bersih)/mx*100}%"></i></div></div>`).join("")}</div>`};
 function rep(){const{info}=calc(),m=tx.filter(inPer),s=stats(m,info),by={};
 s.j.forEach(x=>{const b=by[x.size]||(by[x.size]={q:0,o:0,l:0});b.q+=x.qty;b.o+=x.amt;b.l+=(info[x.id]||{}).profit||0});
 const ks=Object.keys(by).sort((a,b)=>by[b].l-by[a].l),mx=Math.max(1,...ks.map(k=>Math.abs(by[k].l)));
 const pb=(k,l)=>`<button class="chip ${per===k?"on":""}" data-per="${k}">${l}</button>`;
-return `<div class="top"><h1>Laporan</h1></div><div class="chips">${pb("today","Hari ini")}${pb("month","Bulan ini")}${pb("all","Semua")}</div>
+return `<div class="top"><h1>Laporan</h1></div><div class="chips">${pb("today","Hari ini")}${pb("month","Bulan ini")}${pb("year","Tahun")}${pb("all","Semua")}</div>${per==="year"?yearSel():""}
 <div class="cards"><div class="mini full"><small>Laba bersih</small><b>${rp(s.bersih)}</b></div><div class="mini"><small>Omzet penjualan</small><b>${rp(s.om)}</b></div><div class="mini"><small>Modal emas terjual</small><b>${rp(s.cg)}</b></div><div class="mini"><small>Laba kotor</small><b>${rp(s.kotor)}</b></div><div class="mini"><small>Biaya operasional</small><b>${rp(s.bi)}</b></div></div>
 <p class="info">Modal dihitung dari rata-rata harga beli stok. Pembelian stok dicatat sebagai persediaan, bukan biaya.</p>
 <div class="box"><h3>Penjualan per ukuran</h3>${ks.length?ks.map(k=>`<div class="bk"><div><span>${gr(k)} · ${by[k].q} batang</span><b>${rp(by[k].l)}</b></div><div class="bar"><i style="width:${Math.max(0,by[k].l)/mx*100}%"></i></div></div>`).join(""):`<div class="empty">Belum ada penjualan pada periode ini.</div>`}</div>
-<button class="btn" style="border:1.5px solid var(--line)" data-invset>Pengaturan invoice</button><button class="btn gold" data-export>Ekspor ke Excel</button><button class="btn red" data-reset>${armed?"Yakin? Tap lagi untuk hapus semua":"Hapus semua data"}</button>`}
+${per==="year"?yearMonths(info):""}<button class="btn" style="border:1.5px solid var(--line)" data-invset>Pengaturan invoice</button><button class="btn gold" data-export>Ekspor ke Excel</button><button class="btn red" data-reset>${armed?"Yakin? Tap lagi untuk hapus semua":"Hapus semua data"}</button>`}
 function render(){$("main").innerHTML=tab==="home"?home():tab==="stock"?stock():tab==="hist"?hist():rep();document.querySelectorAll(".nav .t").forEach(b=>b.classList.toggle("on",b.dataset.tab===tab))}
 const numf=v=>v?Number(v).toLocaleString("id-ID"):"";
 function liveUp(){const l=$("lv");if(!l||sh.type==="biaya")return;const t=(+sh.qty||0)*(+sh.price||0);l.textContent=t?`Total ${rp(t)} · ${rp((+sh.price||0)/(sh.size||1))}/gram`:""}
@@ -274,10 +278,12 @@ const w1=XLSX.utils.aoa_to_sheet([["Tanggal","Jam","Jenis","Ukuran (g)","Jumlah 
 w1["!cols"]=[{wch:12},{wch:7},{wch:22},{wch:10},{wch:14},{wch:16},{wch:14},{wch:14},{wch:14},{wch:26},{wch:18}];
 const w2=XLSX.utils.aoa_to_sheet([["Ukuran (g)","Stok (batang)","Modal stok"]].concat(allSZ().filter(z=>st[z]&&st[z].q>0).map(z=>[z,st[z].q,Math.round(st[z].c)])));
 const w3=XLSX.utils.aoa_to_sheet([[NAME],[],["Omzet penjualan",s.om],["Modal emas terjual",Math.round(s.cg)],["Laba kotor",Math.round(s.kotor)],["Biaya operasional",s.bi],["Laba bersih",Math.round(s.bersih)]]);w3["!cols"]=[{wch:24},{wch:16}];
-const w4=XLSX.utils.aoa_to_sheet([["No ID","Ukuran (g)","Masuk","Terjual","Sisa"]].concat(prods().map(p=>[p.pid,p.size,p.in,p.out,p.q])));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,w3,"Ringkasan");XLSX.utils.book_append_sheet(wb,w1,"Transaksi");XLSX.utils.book_append_sheet(wb,w2,"Stok");XLSX.utils.book_append_sheet(wb,w4,"Produk ber-ID");
+const w4=XLSX.utils.aoa_to_sheet([["No ID","Ukuran (g)","Masuk","Terjual","Sisa"]].concat(prods().map(p=>[p.pid,p.size,p.in,p.out,p.q])));const row5=(n,l)=>{const q=stats(l,info);return[n,q.om,Math.round(q.cg),Math.round(q.kotor),q.bi,Math.round(q.bersih)]};
+const w5=XLSX.utils.aoa_to_sheet([["Bulan","Omzet","Modal emas terjual","Laba kotor","Biaya operasional","Laba bersih"]].concat(MON.map((n,i)=>row5(n,mlist(i))),[row5("TOTAL "+yr,mlist(-1))]));w5["!cols"]=[{wch:14},{wch:16},{wch:18},{wch:16},{wch:18},{wch:16}];
+const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,w3,"Ringkasan");XLSX.utils.book_append_sheet(wb,w1,"Transaksi");XLSX.utils.book_append_sheet(wb,w2,"Stok");XLSX.utils.book_append_sheet(wb,w4,"Produk ber-ID");XLSX.utils.book_append_sheet(wb,w5,"Tahunan "+yr);
 const fn=NAME.replace(/[^\w\s-]/g,"").trim().replace(/\s+/g,"-")||"Toko-Emas";
 try{XLSX.writeFile(wb,"Laporan-"+fn+"-"+new Date().toISOString().slice(0,10)+".xlsx");toast("Laporan Excel diunduh")}catch(e){toast("Ekspor gagal, coba lagi")}}
-document.addEventListener("click",e=>{const t=e.target,q=s=>t.closest(s);let b;if(sh&&q("[data-pick]")){const f=$("phf");f&&f.click();return}if(sh&&q("[data-rmph]")){sh.ph="";renderSheet();return}
+document.addEventListener("click",e=>{const t=e.target,q=s=>t.closest(s);let b;if(q("[data-yr]")){yr+=+q("[data-yr]").dataset.yr;render();return}if(sh&&q("[data-pick]")){const f=$("phf");f&&f.click();return}if(sh&&q("[data-rmph]")){sh.ph="";renderSheet();return}
 if(b=q("[data-add]")){openSheet(b.dataset.add);return}
 if(b=q("[data-tab]")){tab=b.dataset.tab;armed=false;render();scrollTo(0,0);return}
 if(b=q("[data-flt]")){flt=b.dataset.flt;render();return}
