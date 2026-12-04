@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#7A5A0B"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Catatan Emas">
-<title>Catatan Keuangan Emas Antam</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#7A5A0B"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="DinarKu">
+<title>DinarKu - Catatan Keuangan Emas Antam</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -101,6 +101,7 @@ button.row{width:100%;text-align:left}
 .sheet .ck{display:flex;gap:10px;align-items:center;font-weight:700;font-size:14px;color:var(--text);margin:14px 0 6px}
 .sheet .ck input{width:20px;height:20px;padding:0;accent-color:var(--p1)}
 .sheet input[type=file]{padding:10px;font-size:13px}
+.pimg{width:38px;height:38px;border-radius:12px;object-fit:cover;flex:none;border:1px solid var(--line)}.pprev{display:block;width:96px;height:96px;border-radius:14px;object-fit:cover;border:1px solid var(--line);margin:6px 0}
 .thumb{display:block;height:38px;margin-top:6px;border-radius:6px;background:#fff;border:1px solid var(--line)}
 .tw{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:10px;cursor:crosshair}
 .tw img{display:block;width:100%}
@@ -149,9 +150,16 @@ return{st,info}}
 function inPer(x){const n=new Date(),d=new Date(x.ts);return per==="all"||(per==="today"?dk(x.ts)===dk(n):d.getMonth()===n.getMonth()&&d.getFullYear()===n.getFullYear())}
 function stats(list,info){const j=list.filter(x=>x.type==="jual"),om=sum(j,x=>x.amt),cg=sum(j,x=>(info[x.id]||{}).cogs||0),bi=sum(list.filter(x=>x.type==="biaya"),x=>x.amt);return{om,cg,kotor:om-cg,bi,bersih:om-cg-bi,j}}
 const tl=x=>x.type==="biaya"?"Biaya: "+x.cat:x.type==="stok"?(x.dir==="+"?"Tambah stok":"Kurangi stok"):LB[x.type];
-function row(x,del){if(x.type==="stok"){const p=x.dir==="+";return `<div class="row"><div class="ic st">🪙</div><div class="mid"><b>${gr(x.size)} × ${x.qty} batang</b><small>${p?"Tambah stok":"Kurangi stok"}${p&&x.price?" · modal "+rp(x.price)+"/batang":""}${x.note?" · "+esc(x.note):""} · ${fmt(x.ts)}</small></div><div class="amt" style="color:${p?"var(--in)":"var(--out)"}">${p?"+":"-"}${x.qty} btg</div>${del?`<button class="x" data-del="${x.id}" aria-label="Hapus transaksi">×</button>`:""}</div>`}
+const prods=()=>{const m={};[...tx].sort((a,b)=>a.ts-b.ts).forEach(x=>{if(x.pid&&(x.type==="beli"||(x.type==="stok"&&x.dir==="+"))){const p=m[x.pid]||(m[x.pid]={pid:x.pid,size:x.size,in:0,out:0,ph:""});p.in+=x.qty;if(x.ph)p.ph=x.ph}});tx.forEach(x=>{if(x.pid&&m[x.pid]&&x.type==="jual")m[x.pid].out+=x.qty});return Object.values(m).map(p=>({...p,q:p.in-p.out}))};
+const phOf=pid=>(prods().find(p=>p.pid===pid)||{}).ph||"";
+const ico=(x,e,c)=>{const ph=x.ph||(x.pid&&phOf(x.pid));return ph?`<img class="pimg" src="${ph}" alt="">`:`<div class="ic ${c}">${e}</div>`};
+const prodFields=()=>`<label for="pid">No ID Produk (opsional)</label><input id="pid" maxlength="30" placeholder="Contoh: ANT-5G-0001" value="${esc(sh.pid||"")}" autocomplete="off"><label>Foto produk (opsional)</label><div class="two" style="align-items:center">${sh.ph?`<img class="pprev" src="${sh.ph}" alt="">`:`<div class="hint" style="margin:0">Belum ada foto</div>`}<div><button class="btn" type="button" style="margin:0;border:1.5px solid var(--line)" data-pick>📷 ${sh.ph?"Ganti foto":"Ambil / pilih foto"}</button>${sh.ph?`<button class="btn" type="button" style="margin:8px 0 0;border:1.5px solid var(--line)" data-rmph>Hapus foto</button>`:""}<input id="phf" type="file" accept="image/*" hidden></div></div>`;
+const salePick=()=>{const L=prods().filter(p=>p.size===sh.size&&p.q>0);if(!L.length)return"";const c=L.find(p=>p.pid===sh.pid);return`<label for="spid">Produk yang dijual (No ID)</label><select id="spid"><option value="">Tidak pilih ID</option>${L.map(p=>`<option value="${esc(p.pid)}" ${p.pid===sh.pid?"selected":""}>${esc(p.pid)} · sisa ${p.q}</option>`).join("")}</select>${c&&c.ph?`<img class="pprev" src="${c.ph}" alt="">`:""}`};
+const pidErr=()=>{const v=(sh.pid||"").trim();if(!v)return"";const o=tx.find(x=>x.pid===v&&x.size!==sh.size&&(x.type==="beli"||x.type==="stok"));return o?`No ID ini sudah dipakai untuk ukuran ${gr(o.size)}.`:""};
+function prodList(){const L=prods().filter(p=>p.q>0).sort((a,b)=>a.size-b.size);return L.length?`<div class="sec" style="margin-top:18px"><h2>🏷️ Produk ber-ID</h2></div><div class="list">${L.map(p=>`<div class="row">${p.ph?`<img class="pimg" src="${p.ph}" alt="">`:`<div class="ic st">🪙</div>`}<div class="mid"><b>${esc(p.pid)}</b><small>${gr(p.size)} · sisa ${p.q} dari ${p.in} batang</small></div></div>`).join("")}</div>`:""}
+function row(x,del){if(x.type==="stok"){const p=x.dir==="+";return `<div class="row">${ico(x,"🪙","st")}<div class="mid"><b>${gr(x.size)} × ${x.qty} batang</b><small>${p?"Tambah stok":"Kurangi stok"}${p&&x.price?" · modal "+rp(x.price)+"/batang":""}${x.pid?" · ID "+esc(x.pid):""}${x.note?" · "+esc(x.note):""} · ${fmt(x.ts)}</small></div><div class="amt" style="color:${p?"var(--in)":"var(--out)"}">${p?"+":"-"}${x.qty} btg</div>${del?`<button class="x" data-del="${x.id}" aria-label="Hapus transaksi">×</button>`:""}</div>`}
 const out=x.type!=="jual",t=x.type==="biaya"?esc(x.cat):`${gr(x.size)} × ${x.qty} batang`,sub=x.type==="biaya"?"Biaya":`${LB[x.type]} · ${rp(x.price)}/batang`;
-return `<div class="row"><div class="ic ${out?"out":"in"}">${IC[x.type]}</div><div class="mid"><b>${t}</b><small>${sub}${x.note?" · "+esc(x.note):""} · ${fmt(x.ts)}</small></div><div class="amt ${out?"out":"in"}">${out?"-":"+"}${rp(x.amt)}</div>${del&&x.type==="jual"?`<button class="x" data-inv="${x.id}" aria-label="Lihat invoice">📄</button>`:""}${del?`<button class="x" data-del="${x.id}" aria-label="Hapus transaksi">×</button>`:""}</div>`}
+return `<div class="row">${ico(x,IC[x.type],out?"out":"in")}<div class="mid"><b>${t}</b><small>${sub}${x.pid?" · ID "+esc(x.pid):""}${x.note?" · "+esc(x.note):""} · ${fmt(x.ts)}</small></div><div class="amt ${out?"out":"in"}">${out?"-":"+"}${rp(x.amt)}</div>${del&&x.type==="jual"?`<button class="x" data-inv="${x.id}" aria-label="Lihat invoice">📄</button>`:""}${del?`<button class="x" data-del="${x.id}" aria-label="Hapus transaksi">×</button>`:""}</div>`}
 const list=(a,d)=>a.length?`<div class="list">${a.map(x=>row(x,d)).join("")}</div>`:`<div class="list"><div class="empty">Belum ada transaksi. Tap tombol + untuk mencatat pembelian stok atau penjualan pertama.</div></div>`;
 function home(){const{st,info}=calc();const per0=per;per="month";const m=tx.filter(inPer);per=per0;const s=stats(m,info);
 const ents=allSZ().filter(z=>st[z]&&st[z].q>0),tq=sum(ents,z=>st[z].q),tg=sum(ents,z=>st[z].q*z),tc=sum(ents,z=>st[z].c);
@@ -168,7 +176,7 @@ return `<div class="top"><h1>🪙 Stok emas</h1></div>
 <div class="two" style="margin-top:14px"><button class="btn gold" style="margin:0" data-adj="+">＋ Tambah stok</button><button class="btn" style="margin:0;border:1.5px solid var(--line)" data-adj="-">－ Kurangi stok</button></div>
 <div class="sec" style="margin-top:18px"><h2>Saldo per ukuran</h2></div>
 ${ents.length?`<div class="list">${ents.map(z=>{const s=st[z],avg=s.c/s.q;return `<button class="row" data-sz="${z}"><div class="ic st">🪙</div><div class="mid"><b>${gr(z)} × ${s.q} batang${s.q<=1?'<span class="low">Menipis</span>':""}</b><small>${gr(+(z*s.q).toFixed(2))} · modal ${rp(avg)}/batang · ${rp(avg/z)}/gram</small></div><div class="amt">${rp(s.c)}</div></button>`}).join("")}</div>`:`<div class="list"><div class="empty">Stok masih kosong. Tap + lalu pilih Beli stok untuk mencatat emas masuk.</div></div>`}
-<p class="info" style="margin-top:12px">Tambah stok untuk emas yang sudah kamu punya, tanpa pembelian. Untuk pembelian baru dengan harga beli, pakai Beli baru. Tap ukuran untuk detail.</p>`}
+${prodList()}<p class="info" style="margin-top:12px">Tambah stok untuk emas yang sudah kamu punya, tanpa pembelian. Untuk pembelian baru dengan harga beli, pakai Beli baru. Tap ukuran untuk detail.</p>`}
 function hist(){const a=[...tx].filter(x=>flt==="all"||x.type===flt).sort((x,y)=>y.ts-x.ts),c=(k,l)=>`<button class="chip ${flt===k?"on":""}" data-flt="${k}">${l}</button>`;
 return `<div class="top"><h1>Riwayat</h1></div><div class="chips">${c("all","Semua")}${c("jual","Jual")}${c("beli","Beli baru")}${c("stok","Ubah stok")}${c("biaya","Biaya")}</div>${list(a,true)}`}
 function rep(){const{info}=calc(),m=tx.filter(inPer),s=stats(m,info),by={};
@@ -194,7 +202,7 @@ let IS={mode:"auto",logo:null,sig:null,tpl:null,pos:{},addr:"",tel:"",bank:"",sn
 try{Object.assign(IS,JSON.parse(localStorage.getItem("emas_inv_v1")||"{}"))}catch(e){}
 const saveIS=()=>{try{localStorage.setItem("emas_inv_v1",JSON.stringify(IS))}catch(e){toast("Gambar terlalu besar untuk disimpan")}};
 function readImg(file,max,type,cb){const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const g=c.getContext("2d");if(type==="jpeg"){g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height)}g.drawImage(im,0,0,c.width,c.height);cb({d:c.toDataURL("image/"+type,0.85),w:c.width,h:c.height})};im.src=r.result};r.readAsDataURL(file)}
-function makePDF(x){const{jsPDF}=window.jspdf,inv=invNo(x),vals={no:inv,tgl:tgl(x.ts),cust:x.cust||"-",item:"Emas Antam "+gr(x.size),qty:x.qty+" batang",harga:rp(x.price),total:rp(x.amt)};
+function makePDF(x){const{jsPDF}=window.jspdf,inv=invNo(x),vals={no:inv,tgl:tgl(x.ts),cust:x.cust||"-",item:"Emas Antam "+gr(x.size)+(x.pid?" (ID "+x.pid+")":""),qty:x.qty+" batang",harga:rp(x.price),total:rp(x.amt)};
 if(IS.mode==="tpl"&&IS.tpl){const W=210,H=W*IS.tpl.h/IS.tpl.w,d=new jsPDF({unit:"mm",format:[W,H]});d.addImage(IS.tpl.d,"JPEG",0,0,W,H);d.setFontSize(11);d.setTextColor(0);
 FLD.forEach(([k])=>{const p=IS.pos[k];if(p)d.text(String(vals[k]),p.x*W,p.y*H,{baseline:"middle"})});return d}
 const d=new jsPDF({unit:"mm",format:"a4"}),W=210,m=15,S=IS.show;let y=18,tx=m;
@@ -241,7 +249,7 @@ el.innerHTML=`<div class="ov" data-close><div class="sheet" role="dialog" aria-l
 <label>Ukuran emas (gram)</label><div class="chips">${szChips()}</div>
 <p class="hint">Stok ${gr(sh.size)} saat ini: ${av} batang</p>
 <label for="qty">Jumlah batang</label><input id="qty" inputmode="numeric" value="${sh.qty}" autocomplete="off">
-${p?`<label for="prc">Modal per batang (Rp, opsional)</label><input id="prc" inputmode="numeric" placeholder="0" value="${numf(sh.price)}" autocomplete="off"><p class="hint">Isi agar laba penjualan nanti dihitung benar. Kalau kosong, modal dianggap Rp0.</p>`:`<p class="hint">Pengurangan stok tidak dihitung sebagai penjualan atau biaya.</p>`}
+${p?`<label for="prc">Modal per batang (Rp, opsional)</label><input id="prc" inputmode="numeric" placeholder="0" value="${numf(sh.price)}" autocomplete="off"><p class="hint">Isi agar laba penjualan nanti dihitung benar. Kalau kosong, modal dianggap Rp0.</p>${prodFields()}`:`<p class="hint">Pengurangan stok tidak dihitung sebagai penjualan atau biaya.</p>`}
 <label for="note">Catatan (opsional)</label><input id="note" maxlength="60" placeholder="${p?"Contoh: stok awal, hitung ulang":"Contoh: koreksi, rusak, dipakai pribadi"}" value="${esc(sh.note)}">
 <div class="err" id="err"></div><button class="save" data-save>Simpan</button></div></div>`;return}
 if(sh.mode==="stk"){const{st}=calc(),z=sh.size,s=st[z]||{q:0,c:0},avg=s.q?s.c/s.q:0,lb=[...tx].filter(x=>x.type==="beli"&&x.size===z).sort((a,b)=>b.ts-a.ts)[0],sold=sum(tx.filter(x=>x.type==="jual"&&x.size===z),x=>x.qty);
@@ -253,23 +261,23 @@ el.innerHTML=`<div class="ov" data-close><div class="sheet" role="dialog" aria-l
 ${b?`<label for="cat">Jenis biaya</label><select id="cat">${["Sewa","Listrik dan internet","Gaji","Kemasan dan sertifikat",CB].map(c=>`<option ${sh.cat===c?"selected":""}>${c}</option>`).join("")}</select>${sh.cat===CB?`<label for="ccat">Nama biaya</label><input id="ccat" maxlength="40" placeholder="Contoh: transportasi, parkir, perawatan" value="${esc(sh.ccat||"")}" autocomplete="off">`:""}<label for="amt">Nominal (Rp)</label><input id="amt" inputmode="numeric" placeholder="0" value="${numf(sh.amt)}" autocomplete="off">`
 :`<label>Ukuran emas Antam (gram)</label><div class="chips">${szChips()}</div>${sh.type==="jual"?`<p class="hint">Stok ${gr(sh.size)} tersedia: ${av} batang</p>`:""}
 <label for="qty">Jumlah batang</label><input id="qty" inputmode="numeric" value="${sh.qty}" autocomplete="off">
-<label for="prc">${sh.type==="jual"?"Harga jual":"Harga beli"} per batang (Rp)</label><input id="prc" inputmode="numeric" placeholder="0" value="${numf(sh.price)}" autocomplete="off"><div class="live" id="lv"></div>`}
+<label for="prc">${sh.type==="jual"?"Harga jual":"Harga beli"} per batang (Rp)</label><input id="prc" inputmode="numeric" placeholder="0" value="${numf(sh.price)}" autocomplete="off"><div class="live" id="lv"></div>${sh.type==="beli"?prodFields():sh.type==="jual"?salePick():""}`}
 ${sh.type==="jual"?`<label for="cust">Nama pelanggan (opsional)</label><input id="cust" maxlength="40" value="${esc(sh.cust||"")}" autocomplete="off"><label for="wa">WhatsApp pelanggan (opsional)</label><input id="wa" inputmode="tel" placeholder="Contoh: 0812xxxxxxx" value="${esc(sh.wa||"")}" autocomplete="off">`:""}<label for="note">Catatan (opsional)</label><input id="note" maxlength="60" placeholder="${sh.type==="beli"?"Contoh: beli kembali dari pelanggan":"Contoh: nama pembeli"}" value="${esc(sh.note)}">
 <div class="err" id="err"></div><button class="save" data-save>Simpan</button></div></div>`;liveUp()}
-function openAdj(d,z){const cu=!!z&&!SZ.includes(z);sh={mode:"adj",dir:d,size:z||1,custom:cu,csz:cu?String(z).replace(".",","):"",qty:"1",price:"",note:""};renderSheet()}
-function openSheet(t){sh={mode:"tx",type:t,size:1,custom:false,csz:"",ccat:"",cust:"",wa:"",qty:"1",price:"",amt:"",cat:"Sewa",note:""};renderSheet()}
+function openAdj(d,z){const cu=!!z&&!SZ.includes(z);sh={mode:"adj",dir:d,size:z||1,custom:cu,csz:cu?String(z).replace(".",","):"",qty:"1",price:"",note:"",pid:"",ph:""};renderSheet()}
+function openSheet(t){sh={mode:"tx",type:t,size:1,custom:false,csz:"",ccat:"",cust:"",wa:"",qty:"1",price:"",amt:"",cat:"Sewa",note:"",pid:"",ph:""};renderSheet()}
 function toast(m){const t=$("toast");t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,1800)}
 function exportXlsx(){if(!tx.length){toast("Belum ada transaksi untuk diekspor");return}
 if(typeof XLSX==="undefined"){toast("Ekspor belum siap, coba lagi sebentar");return}
 const{st,info}=calc(),s=stats(tx,info),all=[...tx].sort((a,b)=>a.ts-b.ts);
-const w1=XLSX.utils.aoa_to_sheet([["Tanggal","Jam","Jenis","Ukuran (g)","Jumlah (batang)","Harga per batang","Total","Modal (HPP)","Laba","Keterangan"]].concat(all.map(x=>{const d=new Date(x.ts),i=info[x.id]||{};return[d.toLocaleDateString("id-ID"),d.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"}),tl(x),x.size||"",x.qty||"",x.price||"",x.amt,i.cogs!==undefined?Math.round(i.cogs):"",i.profit!==undefined?Math.round(i.profit):"",x.note||""]})));
-w1["!cols"]=[{wch:12},{wch:7},{wch:22},{wch:10},{wch:14},{wch:16},{wch:14},{wch:14},{wch:14},{wch:26}];
+const w1=XLSX.utils.aoa_to_sheet([["Tanggal","Jam","Jenis","Ukuran (g)","Jumlah (batang)","Harga per batang","Total","Modal (HPP)","Laba","Keterangan","ID Produk"]].concat(all.map(x=>{const d=new Date(x.ts),i=info[x.id]||{};return[d.toLocaleDateString("id-ID"),d.toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"}),tl(x),x.size||"",x.qty||"",x.price||"",x.amt,i.cogs!==undefined?Math.round(i.cogs):"",i.profit!==undefined?Math.round(i.profit):"",x.note||"",x.pid||""]})));
+w1["!cols"]=[{wch:12},{wch:7},{wch:22},{wch:10},{wch:14},{wch:16},{wch:14},{wch:14},{wch:14},{wch:26},{wch:18}];
 const w2=XLSX.utils.aoa_to_sheet([["Ukuran (g)","Stok (batang)","Modal stok"]].concat(allSZ().filter(z=>st[z]&&st[z].q>0).map(z=>[z,st[z].q,Math.round(st[z].c)])));
 const w3=XLSX.utils.aoa_to_sheet([[NAME],[],["Omzet penjualan",s.om],["Modal emas terjual",Math.round(s.cg)],["Laba kotor",Math.round(s.kotor)],["Biaya operasional",s.bi],["Laba bersih",Math.round(s.bersih)]]);w3["!cols"]=[{wch:24},{wch:16}];
-const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,w3,"Ringkasan");XLSX.utils.book_append_sheet(wb,w1,"Transaksi");XLSX.utils.book_append_sheet(wb,w2,"Stok");
+const w4=XLSX.utils.aoa_to_sheet([["No ID","Ukuran (g)","Masuk","Terjual","Sisa"]].concat(prods().map(p=>[p.pid,p.size,p.in,p.out,p.q])));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,w3,"Ringkasan");XLSX.utils.book_append_sheet(wb,w1,"Transaksi");XLSX.utils.book_append_sheet(wb,w2,"Stok");XLSX.utils.book_append_sheet(wb,w4,"Produk ber-ID");
 const fn=NAME.replace(/[^\w\s-]/g,"").trim().replace(/\s+/g,"-")||"Toko-Emas";
 try{XLSX.writeFile(wb,"Laporan-"+fn+"-"+new Date().toISOString().slice(0,10)+".xlsx");toast("Laporan Excel diunduh")}catch(e){toast("Ekspor gagal, coba lagi")}}
-document.addEventListener("click",e=>{const t=e.target,q=s=>t.closest(s);let b;
+document.addEventListener("click",e=>{const t=e.target,q=s=>t.closest(s);let b;if(sh&&q("[data-pick]")){const f=$("phf");f&&f.click();return}if(sh&&q("[data-rmph]")){sh.ph="";renderSheet();return}
 if(b=q("[data-add]")){openSheet(b.dataset.add);return}
 if(b=q("[data-tab]")){tab=b.dataset.tab;armed=false;render();scrollTo(0,0);return}
 if(b=q("[data-flt]")){flt=b.dataset.flt;render();return}
@@ -302,21 +310,22 @@ if(b=q("[data-dir]")){sh.dir=b.dataset.dir;renderSheet();return}
 if(b=q("[data-size]")){if(b.dataset.size==="custom"){sh.custom=true;sh.size=parseFloat(String(sh.csz||"").replace(",","."))||0}else{sh.custom=false;sh.size=+b.dataset.size}renderSheet();return}
 if(q("[data-save]")&&sh.mode==="adj"){const err=m=>$("err").textContent=m,qy=parseInt(sh.qty)||0,p=sh.dir==="+";if(!(sh.size>0))return err("Isi ukuran emas (gram) dulu.");if(qy<1)return err("Jumlah minimal 1 batang.");
 if(!p){const av=(calc().st[sh.size]||{q:0}).q;if(qy>av)return err(`Stok ${gr(sh.size)} hanya ${av} batang.`)}
-const pr=p?(+sh.price||0):0;tx.push({id:"t"+Date.now(),type:"stok",dir:sh.dir,size:sh.size,qty:qy,price:pr,amt:qy*pr,note:sh.note.trim(),ts:Date.now()});save();sh=null;renderSheet();render();toast(p?"Stok ditambah":"Stok dikurangi");return}
+if(p){const e=pidErr();if(e)return err(e)}const pr=p?(+sh.price||0):0;tx.push({id:"t"+Date.now(),type:"stok",dir:sh.dir,size:sh.size,qty:qy,price:pr,amt:qy*pr,note:sh.note.trim(),ts:Date.now(),pid:p&&(sh.pid||"").trim()?sh.pid.trim():undefined,ph:p&&sh.ph?sh.ph:undefined});save();sh=null;renderSheet();render();toast(p?"Stok ditambah":"Stok dikurangi");return}
 if(q("[data-save]")){const err=m=>$("err").textContent=m,id="t"+Date.now(),ts=Date.now();
 if(sh.type==="biaya"){const a=+sh.amt;let c=sh.cat;if(c===CB){c=(sh.ccat||"").trim();if(!c)return err("Isi nama biayanya dulu.")}if(!a)return err("Isi nominal dulu.");tx.push({id,type:"biaya",cat:c,amt:a,note:sh.note.trim(),ts})}
 else{const qy=parseInt(sh.qty)||0,p=+sh.price;if(!(sh.size>0))return err("Isi ukuran emas (gram) dulu.");if(qy<1)return err("Jumlah minimal 1 batang.");if(!p)return err("Isi harga per batang dulu.");
 if(sh.type==="jual"){const av=(calc().st[sh.size]||{q:0}).q;if(qy>av)return err(`Stok ${gr(sh.size)} hanya ${av} batang.`)}
-tx.push({id,type:sh.type,size:sh.size,qty:qy,price:p,amt:qy*p,note:sh.note.trim(),ts,cust:(sh.cust||"").trim(),wa:sh.wa||"",inv:sh.type==="jual"?newInv(ts):undefined})}
+let pd=(sh.pid||"").trim();if(sh.type==="beli"){const e=pidErr();if(e)return err(e)}else{const pp=prods().find(z=>z.pid===pd&&z.size===sh.size);if(pp&&qy>pp.q)return err(`Produk ID ${pd} hanya sisa ${pp.q} batang.`);pd=pp?pp.pid:""}tx.push({id,type:sh.type,size:sh.size,qty:qy,price:p,amt:qy*p,pid:pd||undefined,ph:sh.type==="beli"&&sh.ph?sh.ph:undefined,note:sh.note.trim(),ts,cust:(sh.cust||"").trim(),wa:sh.wa||"",inv:sh.type==="jual"?newInv(ts):undefined})}
 save();render();if(sh.type==="jual"){sh={mode:"inv",id};renderSheet();toast("Penjualan disimpan")}else{sh=null;renderSheet();toast("Transaksi disimpan")}return}
 if(t.matches("[data-close]")){sh=null;renderSheet()}});
 document.addEventListener("input",e=>{if(!sh)return;const i=e.target.id;
 if(i==="amt"||i==="prc"){const v=e.target.value.replace(/\D/g,"").slice(0,12);e.target.value=numf(v);sh[i==="amt"?"amt":"price"]=v;liveUp()}
 if(i==="qty"){const v=e.target.value.replace(/\D/g,"").slice(0,4);e.target.value=v;sh.qty=v;liveUp()}
-if(i==="note")sh.note=e.target.value;if(i==="nm")sh.val=e.target.value;if(i==="ccat")sh.ccat=e.target.value;if(i==="cust")sh.cust=e.target.value;if(i&&i.startsWith("is-")){IS[i.slice(3)]=e.target.value;saveIS()}
+if(i==="note")sh.note=e.target.value;if(i==="pid")sh.pid=e.target.value;if(i==="nm")sh.val=e.target.value;if(i==="ccat")sh.ccat=e.target.value;if(i==="cust")sh.cust=e.target.value;if(i&&i.startsWith("is-")){IS[i.slice(3)]=e.target.value;saveIS()}
 if(i==="wa"){sh.wa=e.target.value.replace(/[^0-9+]/g,"");e.target.value=sh.wa}
 if(i==="iwa"){const v=e.target.value.replace(/[^0-9+]/g,"");e.target.value=v;const x=tx.find(t=>t.id===sh.id);if(x){x.wa=v;save()}}
 if(i==="csz"){sh.csz=e.target.value.replace(/[^0-9.,]/g,"");e.target.value=sh.csz;sh.size=parseFloat(sh.csz.replace(",","."))||0;liveUp()}});
+document.addEventListener("change",e=>{if(!sh)return;const t=e.target;if(t.id==="spid"){sh.pid=t.value;renderSheet()}if(t.id==="phf"&&t.files[0])readImg(t.files[0],360,"jpeg",r=>{sh.ph=r.d;renderSheet()})});
 document.addEventListener("change",e=>{if(sh&&e.target.id==="cat"){sh.cat=e.target.value;renderSheet();if(sh.cat===CB)setTimeout(()=>{const c=$("ccat");c&&c.focus()},50)}});
 document.addEventListener("change",e=>{const t=e.target;if(t.dataset&&t.dataset.show){IS.show[t.dataset.show]=t.checked;saveIS();renderSheet()}
 if(t.dataset&&t.dataset.file&&t.files[0]){const k=t.dataset.file;readImg(t.files[0],k==="tpl"?1400:400,k==="tpl"?"jpeg":"png",o=>{IS[k]=o;if(k==="tpl")IS.pos={};saveIS();renderSheet()})}});
@@ -326,7 +335,7 @@ render();
 if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 let dp=null;addEventListener("beforeinstallprompt",e=>{e.preventDefault();dp=e;if(sessionStorage.getItem("pwax"))return;
 const b=document.createElement("div");b.style.cssText="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:99;max-width:456px;margin:0 auto;background:#fff;color:#222;border-radius:16px;padding:10px 12px;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.28);font:600 14px system-ui,sans-serif";
-b.innerHTML='<span style="flex:1">📲 Pasang Catatan Emas di HP</span><button id="pwai" style="background:#7A5A0B;color:#fff;border:0;border-radius:10px;padding:8px 14px;font:700 14px system-ui">Pasang</button><button id="pwax" aria-label="Tutup" style="background:none;border:0;font-size:22px;color:#666">×</button>';
+b.innerHTML='<span style="flex:1">📲 Pasang DinarKu di HP</span><button id="pwai" style="background:#7A5A0B;color:#fff;border:0;border-radius:10px;padding:8px 14px;font:700 14px system-ui">Pasang</button><button id="pwax" aria-label="Tutup" style="background:none;border:0;font-size:22px;color:#666">×</button>';
 document.body.appendChild(b);b.querySelector("#pwai").onclick=()=>{dp.prompt();dp.userChoice.finally(()=>b.remove())};b.querySelector("#pwax").onclick=()=>{sessionStorage.setItem("pwax","1");b.remove()}});
 </script>
 <style>
