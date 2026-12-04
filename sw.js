@@ -1,5 +1,5 @@
 // Ganti angka versi (v2 menjadi v3, dst.) setiap kali kamu memperbarui aplikasi
-const P="catatan-emas-",CN=P+"v5";
+const P="catatan-emas-",CN=P+"v6";
 const PRE=["./","index.html","manifest.json","icon-192.png","icon-512.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CN).then(c=>c.addAll(PRE)).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith(P)&&k!==CN).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
